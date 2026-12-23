@@ -6,22 +6,21 @@ shift
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 LOOKUP_ERR=$(mktemp)
-mapfile -t V < <(ANSIBLE_LOAD_CALLBACK_PLUGINS=1 ANSIBLE_STDOUT_CALLBACK=ansible.posix.json \
-  ansible "${HOST}" "$@" -m debug -a 'msg={{ [ansible_host, ansible_port | default(22),
+LOOKUP_OUT=$(mktemp)
+if ANSIBLE_BECOME=false ansible "${HOST}" "$@" -c local -m ansible.builtin.copy -a "dest=${LOOKUP_OUT} mode=0600"' content={{ [ansible_host, ansible_port | default(22),
     ansible_ssh_common_args | default(""), ansible_ssh_private_key_file | default(""),
     base_setup_services | map(attribute="name") | join(" "), nextcloud_service_hostname,
     monitoring_service_grafana_admin_password, monitoring_service_alert_webhook_token | default(""),
     (base_setup_services | selectattr("name", "eq", "nextcloud") | first).port,
-    base_setup_services | selectattr("name", "eq", "ntfy") | map(attribute="port") | first | default("")] }}' 2>"${LOOKUP_ERR}" \
-  | python3 -c '
-import json, sys
-host = json.load(sys.stdin)["plays"][0]["tasks"][0]["hosts"][sys.argv[1]]
-if host.get("failed"):
-    sys.exit(host["msg"])
-print("\n".join(map(str, host["msg"])))' "${HOST}" 2>>"${LOOKUP_ERR}")
+    base_setup_services | selectattr("name", "eq", "ntfy") | map(attribute="port") | first | default("")] | to_json }}' >"${LOOKUP_ERR}" 2>&1; then
+  mapfile -t V < <(python3 -c 'import json, sys; print("\n".join(map(str, json.load(open(sys.argv[1])))))' "${LOOKUP_OUT}")
+else
+  V=()
+fi
+rm -f "${LOOKUP_OUT}"
 if [[ ${#V[@]} -ne 10 ]]; then
   echo "ERROR: cannot read ${HOST} from the inventory:" >&2
-  grep -v '^Traceback\|^  \|^json.decoder\|^KeyError\|^IndexError' "${LOOKUP_ERR}" >&2
+  cat "${LOOKUP_ERR}" >&2
   rm -f "${LOOKUP_ERR}"
   exit 1
 fi
