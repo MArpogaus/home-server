@@ -113,8 +113,11 @@
       ansible.builtin.shell:  # noqa: command-instead-of-module
         cmd: >-
           set -o pipefail &&
-          umask 077 &&
           cd {{ quadlet_service_stage.path | quote }} &&
+          umask 022 &&
+          for f in $(grep -l '^Image=.*@sha256:' *.container);
+          do printf '[Container]\nAutoUpdate=\n' > "$f.d/update.conf" || exit; done &&
+          umask 077 &&
           ls -A | tar --create --gzip --sort=name --owner=0 --group=0 --numeric-owner
           --mtime='2000-01-01 00:00:00' --files-from - --file {{ quadlet_service_stage.path | quote }}.tgz &&
           sha1sum {{ quadlet_service_stage.path | quote }}.tgz

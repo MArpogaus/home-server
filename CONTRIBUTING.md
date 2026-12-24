@@ -11,16 +11,17 @@ follow the format.
 Install the hooks in each repository:
 
 ```bash
-pre-commit install --install-hooks -t pre-commit -t commit-msg -t pre-push
+pre-commit install --install-hooks
 ```
 
-Plain `pre-commit install` installs the pre-commit stage alone, and the commit
-message and branch hooks then do not run. CI runs the pre-commit stage hooks on
-a push and on a pull request to `main` or `dev`.
+CI runs the pre-commit stage hooks on a push and on a pull request to `main` or
+`dev`.
 
-A commit SHA pins every GitHub action. Dependabot updates the actions
-and the hook revisions weekly against `dev`. `pinact run -u` updates and
-re-pins the actions by hand.
+A commit SHA pins every GitHub action, except where a `.pinact.yaml` names an
+exception. Dependabot updates the actions and the hook revisions weekly against
+`dev`, 7 days after their release. `pinact run -u` updates and re-pins the
+actions by hand. Nothing updates the version of `pre-commit` in
+`.github/workflows/pre-commit.yaml`.
 
 ## Releases
 
@@ -52,16 +53,17 @@ here, and then release this repository as in "Releases".
 
 Code carries no comments. Shebangs, tool directives such as `shellcheck` or
 `noqa`, and the example files that a user copies keep theirs. The README of the
-repository that owns the code holds what an operator needs. Write the prose in Simplified Technical English:
-short sentences, one meaning per word, and the condition before the command.
+repository that owns the code holds what an operator needs. Write the prose in
+Simplified Technical English: short sentences, one meaning per word, and the
+condition before the command.
 
 ## Checks in this repository
 
-- Hooks: the basics, shellcheck, ansible-lint and commitizen.
 - Role variables are `<role>_*`.
 - `.github/renovate-image-tags.json` is the Renovate preset that the service
-  repositories and this one extend. Here it bumps the digests of the
-  `coreos-installer` and `butane` images that `ignition/build.sh` and the
-  download step in `README.md` pin.
+  repositories and this one extend. It waits until a release is 7 days old. Here
+  it also bumps, without that wait, the digests of the `coreos-installer` and
+  `butane` images that `ignition/build.sh` and the download step in `README.md`
+  pin.
 - A local hook runs `test/test_btrfs_backup.sh` when `btrfs-backup.sh`,
   `btrfs-snapshot.sh` or the test changes. `test/` also holds the VM harness.

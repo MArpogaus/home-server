@@ -21,10 +21,14 @@ base_setup_services:
   - name: ntfy
     uid: 1005
     port: 8081
+  - name: dawarich
+    uid: 1006
+    port: 8082
 
 # The hostnames of this deployment; no public DNS here.
 nextcloud_service_hostname: cloud.example.com
 ntfy_service_hostname: ntfy.example.com
+dawarich_service_hostname: dawarich.example.com
 # Without public DNS, BunkerWeb makes its own certificate instead of ACME.
 bunker_service_certificates: self-signed
 # The VM follows the image that the dev branch publishes.
@@ -47,7 +51,8 @@ monitoring_service_alert_webhook_url: "{{ ('http://127.0.0.1:' ~ ntfy_port ~ '/a
 monitoring_service_alert_webhook_token: "{{ ntfy_service_users.alertmanager.token | default('') }}"
 
 # The proxy sites, keyed by service. home-server-bunker/README.md, "Sites" and
-# "Specifics", explain the settings.
+# "Specifics", explain the settings, and home-server-dawarich/README.md, "Proxy
+# site and phones", those of Dawarich.
 bunker_service_sites:
   nextcloud:
     options:
@@ -57,17 +62,37 @@ bunker_service_sites:
       ALLOWED_METHODS: "GET|POST|HEAD|COPY|DELETE|LOCK|MKCOL|MOVE|PROPFIND|PROPPATCH|PUT|UNLOCK|OPTIONS|REPORT|SEARCH"
       BAD_BEHAVIOR_STATUS_CODES: "400 401 403 405 444"
       BAD_BEHAVIOR_THRESHOLD: 25
-      MODSECURITY_CRS_PLUGINS: nextcloud-rule-exclusions
+      MODSECURITY_CRS_PLUGINS: nextcloud-rule-exclusions/v1.8.1
+    # BunkerWeb tries the patterns in no fixed order, so no two may match one URL.
+    # Memories loads dozens of face thumbnails at once.
     limit_req_urls:
-      - {url: /apps, rate: 5r/s}
-      - {url: /apps/text/session/sync, rate: 8r/s}
-      - {url: /core/preview, rate: 5r/s}
-      - {url: /remote.php/, rate: 8r/s}
-      - {url: /push/ws, rate: 8r/s}
-      - {url: /apps/memories/api/, rate: 8r/s}
+      - {url: '^(/index\.php)?/apps/(?!memories/api/|text/session/sync)', rate: 5r/s}
+      - {url: '^(/index\.php)?/apps/text/session/sync', rate: 8r/s}
+      - {url: '^(/index\.php)?/apps/memories/api/', rate: 100r/s}
+      - {url: '^(/index\.php)?/core/preview', rate: 5r/s}
+      - {url: ^/remote\.php/, rate: 8r/s}
+      - {url: ^/push/ws, rate: 8r/s}
   ntfy:
     options:
       REVERSE_PROXY_WS: true
       ALLOWED_METHODS: "GET|POST|HEAD|PUT|OPTIONS"
       USE_MODSECURITY: false
       BAD_BEHAVIOR_STATUS_CODES: "400 403 405 444"
+  dawarich:
+    options:
+      REVERSE_PROXY_WS: true
+      ALLOWED_METHODS: "GET|POST|HEAD|PUT|PATCH|DELETE"
+      MAX_CLIENT_SIZE: 1m
+      LIMIT_CONN_MAX_HTTP1: 50
+      LIMIT_CONN_MAX_HTTP2: 300
+      BAD_BEHAVIOR_STATUS_CODES: "400 401 403 405 444"
+      BAD_BEHAVIOR_THRESHOLD: 25
+      INTERCEPTED_ERROR_CODES: "400 403 404 405 413 429 500 501 502 503 504"
+      BLACKLIST_URI: ^/+(rails|setup|api-docs|sidekiq|admin|metrics|auth|shared|api/v1/auth)(/|\.|$)
+      CUSTOM_CONF_MODSEC_DAWARICH: SecRuleRemoveById 953100 953120
+      CUSTOM_CONF_MODSEC_DAWARICH_SESSION: SecRuleUpdateTargetByTag OWASP_CRS "!REQUEST_COOKIES:_dawarich_session"
+    limit_req_urls:
+      - {url: ^/assets/, rate: 500r/s}
+      - {url: ^/maps/, rate: 100r/s}
+      - {url: ^/cable, rate: 10r/s}
+      - {url: ^/api/v1/, rate: 30r/s}

@@ -1,6 +1,4 @@
 ---
-base_setup_services: []
-
 base_setup_btrfs_snapshot_retention_days: 30
 
 base_setup_snapshot_time: "00:00"

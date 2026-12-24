@@ -1,11 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Container image tags in the role defaults, with the digest of the pinned restic image, and the digest-pinned Ignition tools in ignition/build.sh and README.md. Dependabot covers the actions and the pre-commit hooks.",
+  "description": "Container image tags in the role defaults, with the digest of each exact tag, and the digest-pinned Ignition tools in ignition/build.sh and README.md. Dependabot covers the actions and the pre-commit hooks.",
   "extends": [
     "config:recommended",
     ":semanticCommitTypeAll(chore)"
   ],
-  "baseBranches": [
+  "minimumReleaseAge": "7 days",
+  "baseBranchPatterns": [
     "dev"
   ],
   "enabledManagers": [
@@ -36,6 +37,13 @@
     }
   ],
   "packageRules": [
+    {
+      "description": "Quay returns no release dates, so a waiting time would hold these updates for good.",
+      "matchPackageNames": [
+        "quay.io/**"
+      ],
+      "minimumReleaseAge": null
+    },
     {
       "description": "This project builds and tags its own images, and the workflow matrix decides the major version.",
       "matchDatasources": [

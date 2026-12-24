@@ -1,5 +1,5 @@
 ---
-- name: Assert every service has its own name, uid and port
+- name: Assert no two services share a name, uid or port
   ansible.builtin.assert:
     that:
       - base_setup_services | map(attribute='name') | reject('match', '^[a-z][a-z0-9_]*$') | list | length == 0
@@ -9,7 +9,8 @@
       - base_setup_service_ports | unique | length == base_setup_service_ports | length
     fail_msg: >-
       Give every entry of base_setup_services its own name (a-z, 0-9 and _,
-      starting with a letter, not core or root), uid and port.
+      starting with a letter, not core or root) and uid, and a port of its
+      own where it has one.
       README.md, "Adding a service".
     quiet: true
   vars:
@@ -103,7 +104,7 @@
     quiet: true
   vars:
     base_setup_bad_scopes: >-
-      {{ base_setup_image_repos | default([])
+      {{ base_setup_image_repos
          | reject('match', '^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9._-]+){2,}$') | list }}
 
 - name: Keep the image's policy, reject by default, add this project's images
@@ -117,7 +118,7 @@
                  | to_nice_json }}\n"
   vars:
     base_setup_unsigned_images: >-
-      {{ base_setup_image_repos | default([])
+      {{ base_setup_image_repos
          | reject('search', '^' ~ (base_setup_signed_registry | regex_escape) ~ '(/|$)')
          | unique | sort | list }}
     base_setup_policy_extra: >-
@@ -260,7 +261,6 @@
     mode: "0600"
     validate: nft -c -f %s
   register: base_setup_egress_rules
-  when: base_setup_services | length > 0
 
 - name: Deploy the unit that loads them
   ansible.builtin.template:
@@ -269,7 +269,6 @@
     owner: root
     mode: "0644"
   register: base_setup_egress_unit
-  when: base_setup_services | length > 0
 
 - name: Load the egress rules at boot and now
   ansible.builtin.systemd_service:
@@ -277,7 +276,6 @@
     enabled: true
     daemon_reload: "{{ base_setup_egress_unit is changed }}"
     state: "{{ 'restarted' if base_setup_egress_rules is changed or base_setup_egress_unit is changed else 'started' }}"
-  when: base_setup_services | length > 0
 
 - name: Let unprivileged users bind ports >= 80
   ansible.posix.sysctl:
@@ -378,7 +376,7 @@
   ansible.builtin.meta: flush_handlers
 
 - name: Start the automounts
-  ansible.builtin.shell:  # noqa: command-instead-of-module  (the unit name needs systemd-escape)
+  ansible.builtin.shell:  # noqa: command-instead-of-module
     cmd: systemctl start "$(systemd-escape -p --suffix=automount {{ (base_setup_backup_root ~ '/' ~ item.name) | quote }})"
   loop: "{{ base_setup_backup_targets }}"
   loop_control:

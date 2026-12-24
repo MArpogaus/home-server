@@ -42,8 +42,7 @@ rm -rf ${HOLD%/*}
 systemctl daemon-reload"
 release_hold() {
   [[ -n "${HELD-}" ]] || return 0
-  run_root "systemd-run --quiet --collect --unit=functional-test-release sh -c \"\$(echo $(b64 "${RELEASE}") | base64 -d)\" && echo released" |
-    grep -q released ||
+  grep -q released <<<"$(run_root "systemd-run --quiet --collect --unit=functional-test-release sh -c \"\$(echo $(b64 "${RELEASE}") | base64 -d)\" && echo released")" ||
     echo "WARNING: the staged reboot is still held; on the host run: run0 rm -r ${HOLD%/*} && run0 systemctl daemon-reload" >&2
 }
 trap 'release_hold; rm -rf "${CTL_DIR}"' EXIT
@@ -78,12 +77,12 @@ run_user() {
 
 [[ "$(remote true)" != __HOST_UNREACHABLE__ ]] \
   || { echo "ERROR: cannot reach core@${TARGET_HOST}:${TARGET_PORT}" >&2; exit 1; }
-remote 'test -e /run/polkit/root-gate && echo open' | grep -q open \
+grep -q open <<<"$(remote 'test -e /run/polkit/root-gate && echo open')" \
   || { echo "ERROR: The root gate is closed. Run \`root-gate on\` as core on the host; README.md, \"Deploy\"." >&2; exit 1; }
 
 HELD=1
-run_root "systemctl stop functional-test-release.service 2>/dev/null; mkdir -p ${HOLD%/*} && printf '[Unit]\\nConditionPathExists=/nonexistent\\n' > ${HOLD} && systemctl daemon-reload && echo held" |
-  grep -q held || { echo "ERROR: cannot hold the staged reboot" >&2; exit 1; }
+grep -q held <<<"$(run_root "systemctl stop functional-test-release.service 2>/dev/null; mkdir -p ${HOLD%/*} && printf '[Unit]\\nConditionPathExists=/nonexistent\\n' > ${HOLD} && systemctl daemon-reload && echo held")" ||
+  { echo "ERROR: cannot hold the staged reboot" >&2; exit 1; }
 
 GRAFANA_CFG=$(printf 'user = "admin:%s"\n' "${V[6]}")
 run_loki() {
@@ -129,6 +128,15 @@ check_output "Nextcloud's files are container_file_t" \
 check_output "Alloy's config is relabelled for the container" \
   "stat -c %C /var/services/monitoring/.config/containers/systemd/configs/config.alloy" \
   "container_file_t"
+
+echo "--- Image policy ---"
+check_user_output nextcloud "An image that no role declares is refused" \
+  "podman pull -q docker.io/library/alpine 2>&1" "rejected by policy"
+for svc in ${SERVICES}; do
+  check_user_output "${svc}" "Auto-update of ${svc} finds no image with a digest" \
+    "out=\$(podman auto-update --dry-run --format '{{.Image}}' 2>&1); echo rc=\$? digests=\$(grep -c @sha256 <<<\"\$out\")" "^rc=0 digests=0$"
+done
+
 echo "--- Auto-reboot Timer ---"
 check_output "Auto-reboot timer enabled" "systemctl is-enabled auto-reboot-staged.timer" "^enabled$"
 check_output "Update staging enabled" "systemctl is-enabled rpm-ostreed-automatic.timer zincati.service" "^enabled$"
