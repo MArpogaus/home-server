@@ -130,6 +130,9 @@ files, and change these parts:
   `-o StrictHostKeyChecking=yes -o UserKnownHostsFile={{ inventory_dir }}/ssh/known_hosts`.
 - In `group_vars/all/vars.yml`, drop the self-signed and `-dev` lines and set
   the real values. Add the probe URLs and the backup target ("Configuration").
+- Leave `dawarich_service_hostname` empty until you have changed the default
+  login, as `home-server-dawarich/README.md`, "Specifics", says. The proxy
+  would otherwise publish the app with it.
 
 SSH to a real host uses the agent. `build.sh` authorises the smartcard key in
 the agent and asks `mkpasswd` for core's password, which the console and
@@ -273,10 +276,8 @@ The ports in use:
   their patches every night. PostGIS does too, but see "Known gaps". Every other
   image has an exact tag and its digest, so a tag that someone moves does not
   reach the host. `quadlet_service` switches auto-update off for an image with
-  a digest.
-  Renovate proposes a new version when it is 7 days old.
-  The reboot uses `--check-inhibitors=yes`, so it never interrupts a backup or
-  a dump.
+  a digest. Renovate proposes a new version when it is 7 days old. The reboot
+  uses `--check-inhibitors=yes`, so it never interrupts a backup or a dump.
 - **A deployment directory is the whole truth for one host.** `ansible.cfg`
   names no inventory, so a forgotten `-i` fails instead of deploying to the
   wrong default. Plain vars and Vault credentials sit side by side in it.
