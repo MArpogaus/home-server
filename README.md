@@ -37,7 +37,7 @@ git clone --recurse-submodules https://github.com/MArpogaus/home-server.git
 - **Snapshots and backup targets.** The finished snapshot of a service starts
   `btrfs-backup@<target>.service`. A target is a LUKS2 container with Btrfs
   (USB disk or iSCSI LUN), found by UUID, opened with `nofail` and automounted
-  at `/var/backup/<name>`. "Backup and restore" has the whole flow.
+  at `/var/backup/<name>`. [docs/backup.md](docs/backup.md) has the whole flow.
 - **Updates and auto-reboot.** `podman-auto-update.timer` runs per user. When
   rpm-ostree has staged a deployment, `auto-reboot-staged.service` reboots.
   "Nightly schedule" has the times.
@@ -47,13 +47,14 @@ git clone --recurse-submodules https://github.com/MArpogaus/home-server.git
 
 ## Deploy
 
-The controller needs `uv`. The command below installs Ansible Core 2.21 or
-newer with passlib and bcrypt; `requirements.yml` names the collections. Run
+The controller needs `uv`. The command below installs Ansible Core with
+passlib and bcrypt, no release younger than 7 days. A host with Python 3.15
+needs Ansible Core 2.22.1 or newer; `requirements.yml` names the collections. Run
 every command from this repository. `ansible.cfg` names the Vault password
 file and no inventory.
 
 ```bash
-uv tool install --reinstall ansible-core --with passlib --with bcrypt
+uv tool install --reinstall --exclude-newer "7 days" ansible-core --with passlib --with bcrypt
 ansible-galaxy collection install -r requirements.yml   # again after requirements.yml changes
 mkdir -p -m 700 ~/.config/home-server
 (umask 077; openssl rand -base64 48 > ~/.config/home-server/vault-password)
@@ -178,13 +179,13 @@ out its full setup; two deployments may repeat the same value.
 | `monitoring_service_probe_urls` | on a real host | Public URLs that blackbox probes |
 | `bunker_service_certificates` | without public DNS | `self-signed` instead of Let's Encrypt |
 | `base_setup_backup_targets` | no | `uuid` and `name` of each target; `[]` means no backup target; the name `restic` is taken. A removed target keeps its `backup-<name>.prom`, so `JobStale` fires until you delete it |
-| `base_setup_btrfs_snapshot_retention_days` | no | Days a local snapshot stays; 30. A snapshot that a backup target still needs stays longer, see "Backup and restore" |
+| `base_setup_btrfs_snapshot_retention_days` | no | Days a local snapshot stays; 30. A snapshot that a backup target still needs stays longer, see [docs/backup.md](docs/backup.md) |
 | `base_setup_backup_retention_days` | no | Days a snapshot stays on a target; 90 |
 | `base_setup_luks_passphrase` | with a target | One passphrase for every target; keep a copy off the host |
 | `base_setup_iscsi_portal`, `base_setup_iscsi_target` | no | LUN 0 of an iSCSI target on port 3260; the deploy logs in to it |
 | `base_setup_iscsi_initiator` | no | The initiator name the target admits; by default it ends in the host name |
 | `base_setup_iscsi_replacement_timeout` | no | Seconds the host holds I/O while the target is gone before it fails it (600); applies from the next login |
-| `base_setup_iscsi_chap_user`, `base_setup_iscsi_chap_password` | no | CHAP login to the target; empty means none on a new node record. Put the password in `vault.yml`. The deploy writes the values when it logs in. Enable CHAP on the target. On a host that is already logged in, run `run0 systemctl stop var-backup-<name>.automount var-backup-<name>.mount 'systemd-cryptsetup@backup\x2d<name>.service'`. Then log out with `run0 iscsiadm -m node -T <target> -p <old portal> -u`. To change the portal or to turn CHAP off, also run `run0 iscsiadm -m node -T <target> -o delete`. Then deploy. The deploy discovers the target again only after the delete |
+| `base_setup_iscsi_chap_user`, `base_setup_iscsi_chap_password` | no | CHAP login to the target; empty means none on a new node record. Put the password in `vault.yml`. The deploy writes the values when it logs in. [docs/backup.md](docs/backup.md), "Change the iSCSI login", has the steps for a host that is already logged in |
 | `base_setup_restic_repository`, `base_setup_restic_password` | no | A restic repository for the newest snapshots; empty means none |
 | `base_setup_restic_env` | with restic | The backend's settings, such as `RESTIC_REST_USERNAME` and `RESTIC_REST_PASSWORD` |
 | `base_setup_zram_size` | no | Size of the compressed swap in RAM, in zram-generator syntax; `min(ram / 2, 4096)` (MB). A change applies at the next boot |
@@ -216,109 +217,11 @@ so a snapshot from before an update can restore a broken service.
 
 ## Backup and restore
 
-Each night `btrfs-snapshot@<service>.timer` takes a read-only snapshot. The
-snapshot of a service with a Postgres database (Nextcloud, Dawarich) holds a
-dump of it from just before.
-
-- Each target in `base_setup_backup_targets` receives the snapshots with an
-  incremental `btrfs send`. A target is fast to restore from, but the host can
-  delete it. The host keeps the newest snapshot of each service that a target
-  holds, whatever its age, so the next send stays incremental. The marker
-  `/var/services/snapshots/<service>/.backed-up-<target>` names that snapshot.
-  When you remove a target, run
-  `run0 rm /var/services/snapshots/*/.backed-up-<name>`. The next nightly
-  snapshot run then deletes the snapshots that are past the retention.
-- With `base_setup_restic_repository` set, `restic-backup.timer` copies the
-  newest snapshot of every service to a restic repository. restic encrypts,
-  deduplicates and sends only the changes. The first run sends everything and
-  can take days.
-
-A new target needs `base_setup_luks_passphrase` and a deploy first, so the key
-file exists. A LUN also needs `base_setup_iscsi_portal` and
-`base_setup_iscsi_target` in that deploy. Then, on the host, format the USB
-disk or the LUN by hand:
-
-```bash
-D=/dev/disk/by-id/<disk>        # or /dev/disk/by-path/<LUN>
-run0 cryptsetup luksFormat --type luks2 "$D" /etc/luks/backup.key
-run0 cryptsetup open --key-file /etc/luks/backup.key "$D" tmp
-run0 sh -c 'mkfs.btrfs -L backup /dev/mapper/tmp && cryptsetup close tmp'
-run0 blkid -s UUID -o value "$D"    # the uuid of the target
-```
-
-Add the `uuid` and a `name` to `base_setup_backup_targets` and deploy again.
-Read a file back from `/var/backup/<name>/<service>/<date>` after the first
-backup, before you trust the target.
-
-At `base_setup_scrub_time`, `btrfs-scrub@<path>.timer` scrubs the host
-(through `/var`, as `/sysroot` is read-only) and each target. A scrub reads every block and
-checks it against its checksum. An error it cannot repair fails the unit, and
-`ScheduledJobFailed` fires.
-
-The restic repository survives a compromised host only if its server is
-append-only: the backend credentials in `base_setup_restic_env` add data but
-delete none. `rest-server --append-only` does this, and so do hosted services
-with an append-only mode. The restic password alone does not protect the
-repository.
-
-Prune from another machine, with backend credentials that may delete: `restic
-forget --keep-daily 30 --keep-monthly 12 --prune`. A compromised host can add
-snapshots with a false time, which push the good ones out of these rules. A
-snapshot names its own time, so trust the time its file arrived on the server
-(`ls -l --time-style=full-iso <repository>/snapshots/` there). Run `restic
-check` and read `restic snapshots` before each prune, and after a compromise
-keep the good snapshots by ID.
-
-`/usr/local/bin/restic` runs restic on the host with the host's repository,
-for example `run0 restic snapshots`. It mounts no host path by itself;
-`RESTIC_PODMAN_ARGS` adds the mounts.
-
-### Restore a service
-
-For a snapshot on a target, `btrfs-restore.sh` first receives it into
-`snapshots/<service>/`. It then stops the service's pod and moves its live
-subvolume to `snapshots/<service>/before-restore-<time>`. It makes a writable
-copy of the snapshot and uses it as the live subvolume. Nested subvolumes,
-such as Nextcloud's `data/custom_apps`, come over from the old state. The
-deploy starts the service again.
-
-```bash
-run0 btrfs-restore.sh /var/services/nextcloud /var/services/snapshots/nextcloud/2026-09-29
-run0 btrfs-restore.sh /var/services/nextcloud /var/backup/nas/nextcloud/2026-09-29
-ansible-playbook -i <deployment dir>/inventory.yml site.yml -l <host>
-```
-
-The first line restores from a local snapshot, the second from a backup
-target. From restic, restore into a new subvolume first. Pick the snapshot by
-its ID from `restic snapshots`, not `latest`. After a compromise, the newest
-snapshot can be a forgery. On a new host, it can be the new host's empty one.
-
-```bash
-run0 restic snapshots
-S=/var/services/snapshots/nextcloud/restic-2026-09-29
-run0 mkdir -p $(dirname $S)
-run0 btrfs subvolume create $S
-run0 --setenv=RESTIC_PODMAN_ARGS="-v $S:$S" restic restore <ID>:/data/nextcloud --target $S
-run0 find $S -xdev -perm /6000 \( -uid 0 -o -gid 0 -o -not -path '*/.local/share/containers/*' \) -ls
-run0 getcap -r $S | grep -v rootid
-run0 btrfs-restore.sh /var/services/nextcloud $S
-ansible-playbook -i <deployment dir>/inventory.yml site.yml -l <host>
-```
-
-The `find` and the `getcap` list what a rootless service does not bring. The
-`find` shows setuid and setgid files outside Podman's image layers, and those
-that root owns: no rootless image layer holds such a file. The `getcap` shows
-file capabilities that are not namespaced to a container. Each hit is
-suspect. Run both on a snapshot from a target before you restore it.
-
-Delete the `before-restore-*` copy, and a received or restic copy, when the
-service works again.
-
-On a new host, deploy first, so the users, their uids and the subvolumes
-exist. Then restore each service and deploy again. A nested subvolume is in
-no backup: install the Nextcloud apps of `custom_apps` again with `occ
-app:install`, and download the Recognize models with `occ
-recognize:download-models`.
+Each night `btrfs-snapshot@<service>.timer` takes a read-only snapshot. Each
+target in `base_setup_backup_targets` receives it with an incremental `btrfs
+send`, and restic copies the newest one when a repository is set.
+[docs/backup.md](docs/backup.md) tells how to add a target and how to restore a
+service.
 
 ## Adding a service
 
@@ -364,9 +267,12 @@ The ports in use:
   `LogDriver=passthrough` the unit's priority applies. `quadlet_service` sets
   it for every container. Bunker replaces it with journald:
   `home-server-bunker/README.md`, "Specifics".
-- **Updates are unattended.** Digest pinning and auto-update exclude each
-  other, and this project chose auto-update. The restic image is the
-  exception: it runs as root, so a digest pins it, and Renovate updates it.
+- **Updates are unattended where the tag moves.** Postgres, PostGIS, Redis,
+  nginx and the own Nextcloud image follow a moving tag, and
+  `podman auto-update` brings their patches every night. Every other image has
+  an exact tag and its digest, so a tag that someone moves does not reach the
+  host. `quadlet_service` switches auto-update off for an image with a digest.
+  Renovate proposes a new version when it is 7 days old.
   The reboot uses `--check-inhibitors=yes`, so it never interrupts a backup or
   a dump.
 - **A deployment directory is the whole truth for one host.** `ansible.cfg`
@@ -410,8 +316,10 @@ Known gaps:
   of core's processes, so an intruder as core gets root the next time it opens.
 - `ip_unprivileged_port_start=80` lets any local user bind 80 and 443 while
   the proxy is down.
-- Unattended updates reach production with no gate. Images outside
-  `ghcr.io/marpogaus` pull without a signature.
+- Moving tags reach production with no gate. Images outside
+  `ghcr.io/marpogaus` pull without a signature, because their publishers sign
+  none. The signature on the Nextcloud image covers its build in CI, not the
+  upstream image that the build starts from.
 - The test VM is root for anyone with `test/coreos_key`, which has no
   passphrase. `test/start_vm.py` creates it when it is missing.
 - `btrfs-restore.sh` stops only the service's pod. A compromised service user
