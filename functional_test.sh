@@ -132,6 +132,10 @@ check_output "Alloy's config is relabelled for the container" \
 echo "--- Image policy ---"
 check_user_output nextcloud "An image that no role declares is refused" \
   "podman pull -q docker.io/library/alpine 2>&1" "rejected by policy"
+for svc in ${SERVICES}; do
+  check_user_output "${svc}" "Auto-update of ${svc} finds no image with a digest" \
+    "out=\$(podman auto-update --dry-run --format '{{.Image}}' 2>&1); echo rc=\$? digests=\$(grep -c @sha256 <<<\"\$out\")" "^rc=0 digests=0$"
+done
 
 echo "--- Auto-reboot Timer ---"
 check_output "Auto-reboot timer enabled" "systemctl is-enabled auto-reboot-staged.timer" "^enabled$"
