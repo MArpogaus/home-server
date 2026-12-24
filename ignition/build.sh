@@ -32,7 +32,7 @@ BUTANE=(podman run --rm -i --security-opt label=disable
 
 SSH_PUBLIC_KEY="${SSH_PUBLIC_KEY:-}"
 if [ -z "${SSH_PUBLIC_KEY}" ]; then
-	SSH_PUBLIC_KEY="$(ssh-add -L 2>/dev/null | grep -m1 'cardno:' || true)"
+	SSH_PUBLIC_KEY="$(ssh-add -L 2>/dev/null | awk '/cardno:/ && !n++' || true)"
 	[ -n "${SSH_PUBLIC_KEY}" ] || {
 		echo "ERROR: no smartcard key in the agent. Plug in the YubiKey, or"
 		echo "       set SSH_PUBLIC_KEY to the key you want to authorise."

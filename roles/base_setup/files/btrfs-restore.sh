@@ -9,7 +9,7 @@ LOCAL="$(dirname "${LIVE}")/snapshots/${SVC}"
 btrfs subvolume show "${SNAP}" >/dev/null
 
 readonly_subvolume() {
-	btrfs property get -ts "$1" ro | grep -qx 'ro=true'
+	[ "$(btrfs property get -ts "$1" ro)" = ro=true ]
 }
 if [ "$(dirname "${SNAP}")" != "${LOCAL}" ]; then
 	COPY="${LOCAL}/$(basename "${SNAP}")"
