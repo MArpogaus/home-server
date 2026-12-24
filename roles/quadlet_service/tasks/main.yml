@@ -114,6 +114,7 @@
         cmd: >-
           set -o pipefail &&
           cd {{ quadlet_service_stage.path | quote }} &&
+          umask 022 &&
           for f in $(grep -l '^Image=.*@sha256:' *.container);
           do printf '[Container]\nAutoUpdate=\n' > "$f.d/update.conf" || exit; done &&
           umask 077 &&
