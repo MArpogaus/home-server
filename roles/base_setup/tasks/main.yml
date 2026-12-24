@@ -67,7 +67,7 @@
 
 - name: Read the image's container signature policy
   ansible.builtin.slurp:
-    src: /usr/etc/containers/policy.json
+    src: /usr/share/containers/policy.json
   register: base_setup_policy_default
 
 - name: Collect the image repositories every service role declares
