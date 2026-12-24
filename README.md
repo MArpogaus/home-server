@@ -130,7 +130,7 @@ files, and change these parts:
   `-o StrictHostKeyChecking=yes -o UserKnownHostsFile={{ inventory_dir }}/ssh/known_hosts`.
 - In `group_vars/all/vars.yml`, drop the self-signed and `-dev` lines and set
   the real values. Add the probe URLs and the backup target ("Configuration").
-- Leave `dawarich_service_hostname` empty until you have changed the default
+- Set `dawarich_service_hostname` to `""` until you have changed the default
   login, as `home-server-dawarich/README.md`, "Specifics", says. The proxy
   would otherwise publish the app with it.
 
