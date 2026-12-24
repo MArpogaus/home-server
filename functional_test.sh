@@ -135,7 +135,8 @@ check_output "Update staging enabled" "systemctl is-enabled rpm-ostreed-automati
 
 echo "--- Containers ---"
 # shellcheck disable=SC2016
-CONTAINERS_CMD='units=$(ls "$HOME"/.config/containers/systemd/*.container | xargs -n1 basename | sed "s/\.container$/.service/")
+CONTAINERS_CMD='units=$(ls "$HOME"/.config/containers/systemd/*.container | xargs -n1 basename | sed "s/\.container$/.service/" |
+  while read -r u; do systemctl --user show -P ConditionResult -P ConditionTimestampMonotonic "$u" | paste -sd " " | grep -q "^no [1-9]" || echo "$u"; done)
 echo "units=$(echo $units | wc -w) inactive=$(systemctl --user is-active $units | grep -cvx active) unhealthy=$(podman ps --filter health=unhealthy -q | wc -l)"'
 for svc in ${SERVICES}; do
   for _ in $(seq 1 12); do
