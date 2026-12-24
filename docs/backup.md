@@ -84,7 +84,7 @@ run0 mkdir -p $(dirname $S)
 run0 btrfs subvolume create $S
 run0 --setenv=RESTIC_PODMAN_ARGS="-v $S:$S" restic restore <ID>:/data/nextcloud --target $S
 run0 find $S -xdev -perm /6000 \( -uid 0 -o -gid 0 -o -not -path '*/.local/share/containers/*' \) -ls
-run0 getcap -r $S | grep -v rootid
+run0 getcap -n -r $S | grep -v rootid
 run0 btrfs-restore.sh /var/services/nextcloud $S
 ansible-playbook -i <deployment dir>/inventory.yml site.yml -l <host>
 ```
@@ -106,7 +106,7 @@ recognize:download-models`.
 
 ## Change the iSCSI login
 
-Enable CHAP on the target first. Then, on the host:
+Change the login on the target first. Then, on the host:
 
 ```bash
 run0 systemctl stop var-backup-<name>.automount var-backup-<name>.mount \
