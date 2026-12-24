@@ -104,7 +104,7 @@
     quiet: true
   vars:
     base_setup_bad_scopes: >-
-      {{ base_setup_image_repos | default([])
+      {{ base_setup_image_repos
          | reject('match', '^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9._-]+){2,}$') | list }}
 
 - name: Keep the image's policy, reject by default, add this project's images
@@ -118,7 +118,7 @@
                  | to_nice_json }}\n"
   vars:
     base_setup_unsigned_images: >-
-      {{ base_setup_image_repos | default([])
+      {{ base_setup_image_repos
          | reject('search', '^' ~ (base_setup_signed_registry | regex_escape) ~ '(/|$)')
          | unique | sort | list }}
     base_setup_policy_extra: >-
@@ -376,7 +376,7 @@
   ansible.builtin.meta: flush_handlers
 
 - name: Start the automounts
-  ansible.builtin.shell:  # noqa: command-instead-of-module  (the unit name needs systemd-escape)
+  ansible.builtin.shell:  # noqa: command-instead-of-module
     cmd: systemctl start "$(systemd-escape -p --suffix=automount {{ (base_setup_backup_root ~ '/' ~ item.name) | quote }})"
   loop: "{{ base_setup_backup_targets }}"
   loop_control:
