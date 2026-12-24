@@ -51,7 +51,8 @@ monitoring_service_alert_webhook_url: "{{ ('http://127.0.0.1:' ~ ntfy_port ~ '/a
 monitoring_service_alert_webhook_token: "{{ ntfy_service_users.alertmanager.token | default('') }}"
 
 # The proxy sites, keyed by service. home-server-bunker/README.md, "Sites" and
-# "Specifics", explain the settings.
+# "Specifics", explain the settings, and home-server-dawarich/README.md, "Proxy
+# site and phones", those of Dawarich.
 bunker_service_sites:
   nextcloud:
     options:

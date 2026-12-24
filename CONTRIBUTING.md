@@ -20,7 +20,8 @@ CI runs the pre-commit stage hooks on a push and on a pull request to `main` or
 A commit SHA pins every GitHub action, except where a `.pinact.yaml` names an
 exception. Dependabot updates the actions and the hook revisions weekly against
 `dev`, 7 days after their release. `pinact run -u` updates and re-pins the
-actions by hand.
+actions by hand. Nothing updates the version of `pre-commit` in
+`.github/workflows/pre-commit.yaml`.
 
 ## Releases
 
