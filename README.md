@@ -452,11 +452,10 @@ SELinux exceptions:
 | `SshLoginFailed` | warning | More than 5 failed SSH logins in 15 minutes |
 | `SelinuxDenials` | warning | More than 20 enforced SELinux denials in 15 minutes |
 
-## LLM coding tools
+## Use of LLM Coding Tools
 
-LLM-based coding tools write most of the code and documentation of this
-project. The maintainer sets the goals and the design, reviews every change and
-is responsible for it. Each change runs on a VM before it reaches a host.
+This project was developed with the help of LLM coding assistants. The authors
+reviewed and take responsibility for all content.
 
 ## License
 
