@@ -6,7 +6,7 @@
     ":semanticCommitTypeAll(chore)"
   ],
   "minimumReleaseAge": "7 days",
-  "baseBranches": [
+  "baseBranchPatterns": [
     "dev"
   ],
   "enabledManagers": [
