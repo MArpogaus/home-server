@@ -49,8 +49,8 @@ git clone --recurse-submodules https://github.com/MArpogaus/home-server.git
 
 The controller needs `uv`. The command below installs Ansible Core with
 passlib and bcrypt, no release younger than 7 days. A host with Python 3.15
-needs Ansible Core 2.22.1 or newer; `requirements.yml` names the collections. Run
-every command from this repository. `ansible.cfg` names the Vault password
+needs Ansible Core 2.22.1 or newer; `requirements.yml` names the collections.
+Run every command from this repository. `ansible.cfg` names the Vault password
 file and no inventory.
 
 ```bash
@@ -267,11 +267,12 @@ The ports in use:
   `LogDriver=passthrough` the unit's priority applies. `quadlet_service` sets
   it for every container. Bunker replaces it with journald:
   `home-server-bunker/README.md`, "Specifics".
-- **Updates are unattended where the tag moves.** Postgres, PostGIS, Redis,
-  nginx and the own Nextcloud image follow a moving tag, and
-  `podman auto-update` brings their patches every night. Every other image has
-  an exact tag and its digest, so a tag that someone moves does not reach the
-  host. `quadlet_service` switches auto-update off for an image with a digest.
+- **Updates are unattended where the tag moves.** Postgres, Redis, nginx and
+  the own Nextcloud image follow a moving tag, and `podman auto-update` brings
+  their patches every night. PostGIS does too, but see "Known gaps". Every other
+  image has an exact tag and its digest, so a tag that someone moves does not
+  reach the host. `quadlet_service` switches auto-update off for an image with
+  a digest.
   Renovate proposes a new version when it is 7 days old.
   The reboot uses `--check-inhibitors=yes`, so it never interrupts a backup or
   a dump.
@@ -320,6 +321,8 @@ Known gaps:
   `ghcr.io/marpogaus` pull without a signature, because their publishers sign
   none. The signature on the Nextcloud image covers its build in CI, not the
   upstream image that the build starts from.
+- Upstream no longer rebuilds the PostGIS image 17-3.5, and Renovate does not
+  propose the next PostGIS version. Check it by hand.
 - The test VM is root for anyone with `test/coreos_key`, which has no
   passphrase. `test/start_vm.py` creates it when it is missing.
 - `btrfs-restore.sh` stops only the service's pod. A compromised service user
