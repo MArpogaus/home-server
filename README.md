@@ -176,6 +176,7 @@ out its full setup; two deployments may repeat the same value.
 | Nextcloud passwords | yes | `home-server-nextcloud/README.md`, "Configuration" |
 | Monitoring credentials | yes | `home-server-monitoring/README.md`, "Configuration" |
 | `ntfy_service_users` | with ntfy | `home-server-ntfy/README.md`, "Configuration" |
+| `dawarich_service_*` secrets | with Dawarich | In hex; `home-server-dawarich/README.md`, "Configuration" |
 | `monitoring_service_probe_urls` | on a real host | Public URLs that blackbox probes |
 | `bunker_service_certificates` | without public DNS | `self-signed` instead of Let's Encrypt |
 | `base_setup_backup_targets` | no | `uuid` and `name` of each target; `[]` means no backup target; the name `restic` is taken. A removed target keeps its `backup-<name>.prom`, so `JobStale` fires until you delete it |
