@@ -62,14 +62,15 @@ bunker_service_sites:
       ALLOWED_METHODS: "GET|POST|HEAD|COPY|DELETE|LOCK|MKCOL|MOVE|PROPFIND|PROPPATCH|PUT|UNLOCK|OPTIONS|REPORT|SEARCH"
       BAD_BEHAVIOR_STATUS_CODES: "400 401 403 405 444"
       BAD_BEHAVIOR_THRESHOLD: 25
+      LIMIT_CONN_MAX_HTTP2: 300
       MODSECURITY_CRS_PLUGINS: nextcloud-rule-exclusions/v1.8.1
     # BunkerWeb tries the patterns in no fixed order, so no two may match one URL.
-    # Memories loads dozens of face thumbnails at once.
+    # Memories and Rückschau load dozens of thumbnails at once.
     limit_req_urls:
       - {url: '^(/index\.php)?/apps/(?!memories/api/|text/session/sync)', rate: 5r/s}
       - {url: '^(/index\.php)?/apps/text/session/sync', rate: 8r/s}
       - {url: '^(/index\.php)?/apps/memories/api/', rate: 100r/s}
-      - {url: '^(/index\.php)?/core/preview', rate: 5r/s}
+      - {url: '^(/index\.php)?/core/preview', rate: 100r/s}
       - {url: ^/remote\.php/, rate: 8r/s}
       - {url: ^/push/ws, rate: 8r/s}
   ntfy:
