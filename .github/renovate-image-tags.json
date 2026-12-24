@@ -38,6 +38,13 @@
   ],
   "packageRules": [
     {
+      "description": "Quay returns no release dates, so a waiting time would hold these updates for good.",
+      "matchPackageNames": [
+        "quay.io/**"
+      ],
+      "minimumReleaseAge": null
+    },
+    {
       "description": "This project builds and tags its own images, and the workflow matrix decides the major version.",
       "matchDatasources": [
         "docker"
