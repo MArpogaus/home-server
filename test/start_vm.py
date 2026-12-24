@@ -156,11 +156,11 @@ def main(argv=None):
         restore_base_snapshot()
 
     ensure_ssh_key()
+    first_boot = args.fresh or not os.path.exists(DISK)
     ensure_disk(args.fresh)
 
-    if args.restore:
-        ignition_args = []
-    else:
+    ignition_args = []
+    if first_boot:
         build_ignition(args.platform)
         ignition_args = ["-fw_cfg", f"name=opt/com.coreos/config,file={IGNITION}"]
 
