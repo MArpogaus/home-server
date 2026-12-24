@@ -41,6 +41,7 @@
           {{ base_setup_services | map(attribute='name')
              | map('regex_replace', '^', playbook_dir ~ '/services/')
              | map('community.general.dict_kv', 'dir') | zip(base_setup_services) | map('combine') | list }}
+      tags: always
 
     - name: Run what this host needs before the base setup
       ansible.builtin.include_tasks: "{{ host_tasks_pre }}"
