@@ -25,7 +25,7 @@ repos:
       - id: ansible-lint
 
   - repo: https://github.com/commitizen-tools/commitizen
-    rev: e153e14bdac00edc46e390e4f99cbc6bbf808ef6  # frozen: v4.19.4
+    rev: fa8a5e2a4c679a6ae65ba4eef54f371b193cce8b  # frozen: v4.21.0
     hooks:
       - id: commitizen
         stages: [commit-msg]
